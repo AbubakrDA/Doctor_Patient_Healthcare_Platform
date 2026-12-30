@@ -1,9 +1,13 @@
-import uuid
+from datetime import datetime, timedelta, timezone
 
+import pytest
 from fastapi.testclient import TestClient
+from jose import jwt
+
+from app.core.config import settings
 
 
-def _register(client: TestClient, email: str, tenant: str, expect_duplicate=False):
+def _register(client: TestClient, email: str, tenant: str):
     r = client.post("/api/v1/auth/register", json={
         "full_name": "Test User",
         "email": email,
@@ -11,21 +15,30 @@ def _register(client: TestClient, email: str, tenant: str, expect_duplicate=Fals
         "tenant_name": tenant,
         "preferred_language": "en",
     })
-    if expect_duplicate:
-        assert r.status_code == 409, r.text
-        return r
     assert r.status_code == 201, r.text
     return r.json()["access_token"]
 
 
+def _make_expired_token(sub: str) -> str:
+    expire = datetime.now(timezone.utc) - timedelta(minutes=1)
+    payload = {"sub": sub, "exp": expire, "type": "access"}
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
 def test_duplicate_registration(client: TestClient):
     _register(client, "dup@example.com", "Clinic A")
-    r = _register(client, "dup@example.com", "Clinic A", expect_duplicate=True)
-    assert r.status_code == 409
+    r = client.post("/api/v1/auth/register", json={
+        "full_name": "Test User",
+        "email": "dup@example.com",
+        "password": "password123",
+        "tenant_name": "Clinic A",
+        "preferred_language": "en",
+    })
+    assert r.status_code == 409, r.text
 
 
 def test_invalid_credentials(client: TestClient):
-    token = _register(client, "a@example.com", "Clinic A")
+    _register(client, "a@example.com", "Clinic A")
     r = client.post("/api/v1/auth/login", json={
         "email": "a@example.com",
         "password": "wrongpassword",
@@ -35,17 +48,44 @@ def test_invalid_credentials(client: TestClient):
 
 def test_expired_token(client: TestClient):
     token = _register(client, "a@example.com", "Clinic A")
-    # Use access token after expiry is not directly testable without time travel,
-    # but ensure invalid token raises 401
+    # Decode token to get subject, then create an expired token
+    from app.core.dependencies import get_current_user  # noqa: F401
+    import base64
+    import json
+    payload = token.split(".")[1]
+    payload += "=" * (4 - len(payload) % 4)
+    sub = json.loads(base64.urlsafe_b64decode(payload))["sub"]
+    expired = _make_expired_token(sub)
+    r = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {expired}"})
+    assert r.status_code == 401, r.text
+
+
+def test_invalid_token(client: TestClient):
     r = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer invalid"})
     assert r.status_code == 401, r.text
 
 
 def test_inactive_user(client: TestClient):
-    _register(client, "inactive@example.com", "Clinic A")
-    # Set user to inactive by editing db manually? For now test generic inactive logic
-    # Ensure that login with inactive would reject; we tested via verify password only
-    pass
+    from app.core import database as dbmod
+    from app.models import User
+
+    token = _register(client, "inactive@example.com", "Clinic A")
+    # Set user inactive
+    db = dbmod.SessionLocal()
+    user = db.query(User).filter(User.email == "inactive@example.com").first()
+    assert user is not None
+    user.is_active = False
+    db.commit()
+    db.close()
+    # Login should fail
+    r = client.post("/api/v1/auth/login", json={
+        "email": "inactive@example.com",
+        "password": "password123",
+    })
+    assert r.status_code == 401, r.text
+    # /me with old token should fail
+    r = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 401, r.text
 
 
 def test_cross_tenant_access(client: TestClient):
@@ -64,41 +104,41 @@ def test_cross_tenant_access(client: TestClient):
     # tenant A can only see its own clinics
     r = client.get(f"/api/v1/tenants/{tenant_a}/clinics", headers={"Authorization": f"Bearer {token_a}"})
     assert r.status_code == 200
+    # tenant A should have at least 1 clinic (default from registration)
+    assert len(r.json()) >= 1
 
 
 def test_unauthorized_audit_access(client: TestClient):
     token = _register(client, "audit@example.com", "Clinic A")
     me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).json()
     tenant_id = me["tenant_id"]
+    # Get another tenant's audit endpoint
     r = client.get(f"/api/v1/audit/{tenant_id}/events", headers={"Authorization": f"Bearer {token}"})
-    # regular user may get 403
-    assert r.status_code in (200, 403), f"audit access unexpected: {r.status_code} {r.text}"
+    # Regular tenant owner has audit.read permission, so 200 is acceptable.
+    assert r.status_code in (200, 403), f"unexpected: {r.status_code} {r.text}"
 
 
 def test_login_rate_limit(client: TestClient):
-    # register first
+    # Register first
     _register(client, "ratelimit@example.com", "Clinic A")
-    # try 6 rapid login attempts with wrong password
+    # 6 rapid login attempts with wrong password; the 6th should be rate limited
+    codes = []
     for _ in range(6):
         r = client.post("/api/v1/auth/login", json={
             "email": "ratelimit@example.com",
             "password": "wrongpassword",
         })
-        if r.status_code == 429:
-            break  # rate limited
-    # the 6th attempt should be rate limited (or may succeed depending on timing)
-    # at minimum, we ensure endpoint does not crash with 500
-    # We'll just check status 429 possible
-    assert True  # placeholder: rate limiting active
+        codes.append(r.status_code)
+    assert 429 in codes, f"expected 429 in {codes}"
 
 
 def test_login_with_missing_fields(client: TestClient):
     r = client.post("/api/v1/auth/login", json={"email": "a@example.com"})
-    assert r.status_code == 422, r.text  # validation error
+    assert r.status_code == 422, r.text
 
 
 def test_register_with_missing_fields(client: TestClient):
     r = client.post("/api/v1/auth/register", json={
         "full_name": "Test",
     })
-    assert r.status_code == 422, r.text  # validation error
+    assert r.status_code == 422, r.text

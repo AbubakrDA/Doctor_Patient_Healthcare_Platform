@@ -27,10 +27,9 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     rate_limiter.check(f"login:{payload.email}", limit=5, window_seconds=60)
     user = db.query(User).filter(User.email == payload.email).first()
-    if not user or not verify_password(payload.password, user.password_hash):
+    if not user or not verify_password(payload.password, user.password_hash) or not user.is_active:
+        log_event(db, "user.login_failed")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
-    if not user.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="user inactive")
     tenant_id = str(user.tenant_id) if user.tenant_id else None
     log_event(db, "user.login", actor_user_id=user.id, tenant_id=user.tenant_id)
     return TokenResponse(

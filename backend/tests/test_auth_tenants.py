@@ -41,7 +41,7 @@ def test_tenant_isolation_clinics(client: TestClient):
     r = client.get(f"/api/v1/tenants/{tenant_a}/clinics", headers={"Authorization": f"Bearer {token_b}"})
     assert r.status_code == 403
 
-    # tenant B sees no clinics in A? listing own tenant empty initially but access allowed
+    # tenant B sees its own default clinic only
     r = client.get(f"/api/v1/tenants/{tenant_b}/clinics", headers={"Authorization": f"Bearer {token_b}"})
     assert r.status_code == 200
     assert len(r.json()) == 1

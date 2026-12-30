@@ -6,13 +6,13 @@ class Settings(BaseSettings):
 
     APP_ENV: str = "development"
     APP_NAME: str = "doctor-patient-healthcare-platform"
-    SECRET_KEY: str = "change-me-in-production"
+    SECRET_KEY: str = "dev-secret-change-me"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     DATABASE_URL: str = "sqlite:///./healthcare.db"
     REDIS_URL: str = "redis://localhost:6379/0"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     STORAGE_PROVIDER: str = "local"
     LOCAL_STORAGE_PATH: str = "./storage"
@@ -20,4 +20,33 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "info"
 
 
+# Secrets that must never be used in production.
+FORBIDDEN_PRODUCTION_SECRETS = {
+    "dev-secret-change-me",
+    "change-me-in-production",
+    "change-me",
+    "secret",
+    "changeme",
+    "test-secret-change-in-production",
+}
+
+
+def validate_settings(settings: Settings) -> None:
+    """Validate settings; fail safely for production without printing secrets."""
+    env = (settings.APP_ENV or "").lower()
+    if env in ("production", "prod"):
+        secret = settings.SECRET_KEY or ""
+        if (
+            not secret
+            or len(secret) < 32
+            or secret in FORBIDDEN_PRODUCTION_SECRETS
+            or "change-me" in secret.lower()
+        ):
+            raise RuntimeError(
+                "Invalid SECRET_KEY for production. "
+                "Set a strong random SECRET_KEY (minimum 32 characters)."
+            )
+
+
 settings = Settings()
+validate_settings(settings)

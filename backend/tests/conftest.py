@@ -5,7 +5,7 @@ TEST_POSTGRES = DB_URL.startswith("postgresql")
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core import database as dbmod
@@ -19,11 +19,24 @@ if DB_URL.startswith("sqlite"):
 
 @pytest.fixture(autouse=True)
 def setup_db():
-    # If DATABASE_URL points to PostgreSQL, assume DB already migrated or create tables
-    Base.metadata.drop_all(bind=dbmod.engine)
-    Base.metadata.create_all(bind=dbmod.engine)
-    yield
-    Base.metadata.drop_all(bind=dbmod.engine)
+    if TEST_POSTGRES:
+        # Assume migrations have been applied; truncate tables for test isolation
+        with dbmod.engine.begin() as conn:
+            tables = [t for t in Base.metadata.tables.keys() if t != "alembic_version"]
+            if tables:
+                conn.execute(text(f"TRUNCATE TABLE {', '.join(tables)} RESTART IDENTITY CASCADE"))
+        yield
+        # cleanup
+        with dbmod.engine.begin() as conn:
+            tables = [t for t in Base.metadata.tables.keys() if t != "alembic_version"]
+            if tables:
+                conn.execute(text(f"TRUNCATE TABLE {', '.join(tables)} RESTART IDENTITY CASCADE"))
+    else:
+        # SQLite: drop and recreate
+        Base.metadata.drop_all(bind=dbmod.engine)
+        Base.metadata.create_all(bind=dbmod.engine)
+        yield
+        Base.metadata.drop_all(bind=dbmod.engine)
 
 
 @pytest.fixture

@@ -1,8 +1,10 @@
 import re
 import uuid
+import json
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.core.security import hash_password
 from app.models import Tenant, Clinic, Branch, User, Role, Permission, RolePermission, StaffMembership
@@ -77,7 +79,6 @@ def register_tenant_owner(payload: RegisterRequest, db: Session) -> tuple[User, 
         slug=_slugify(payload.tenant_name),
         default_language=payload.preferred_language,
     )
-    # ensure unique slug
     base = tenant.slug
     i = 1
     while db.query(Tenant).filter(Tenant.slug == tenant.slug).first():
@@ -96,31 +97,38 @@ def register_tenant_owner(payload: RegisterRequest, db: Session) -> tuple[User, 
 
     roles = seed_default_roles(db, tenant.id)
 
-    user = User(
-        tenant_id=tenant.id,
-        email=payload.email,
-        password_hash=hash_password(payload.password),
-        full_name=payload.full_name,
-        preferred_language=payload.preferred_language,
-    )
-    db.add(user)
     try:
+        user = User(
+            tenant_id=tenant.id,
+            email=payload.email,
+            password_hash=hash_password(payload.password),
+            full_name=payload.full_name,
+            preferred_language=payload.preferred_language,
+        )
+        db.add(user)
+        db.flush()
+
+        db.add(StaffMembership(
+            tenant_id=tenant.id,
+            user_id=user.id,
+            clinic_id=clinic.id,
+            branch_id=branch.id,
+            role_id=roles["admin"].id,
+        ))
         db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        msg = str(getattr(e, "orig", e)).lower()
+        if "users_email_key" in msg or "duplicate key value violates unique constraint" in msg or "unique constraint failed: users.email" in msg:
+            raise HTTPException(status_code=409, detail="Email already registered")
+        raise
     except Exception as e:
         db.rollback()
-        # Check for duplicate email (unique constraint violation)
-        if "users_email_key" in str(e.orig) or "duplicate key value violates unique constraint" in str(e.orig):
+        msg = str(e).lower()
+        if "users_email_key" in msg or "duplicate key value violates unique constraint" in msg or "unique constraint failed: users.email" in msg:
             raise HTTPException(status_code=409, detail="Email already registered")
         raise
 
-    db.add(StaffMembership(
-        tenant_id=tenant.id,
-        user_id=user.id,
-        clinic_id=clinic.id,
-        branch_id=branch.id,
-        role_id=roles["admin"].id,
-    ))
-    db.commit()
     db.refresh(user)
     db.refresh(tenant)
     return user, tenant

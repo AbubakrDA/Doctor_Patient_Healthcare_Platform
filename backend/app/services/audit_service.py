@@ -1,3 +1,4 @@
+import json
 import uuid
 from typing import Any
 
@@ -22,7 +23,7 @@ def log_event(
         action=action,
         resource_type=resource_type,
         resource_id=resource_id,
-        metadata_json=__import__("json").dumps(metadata) if metadata else None,
+        metadata_json=json.dumps(metadata) if metadata else None,
         ip_address=ip_address,
     )
     db.add(event)
