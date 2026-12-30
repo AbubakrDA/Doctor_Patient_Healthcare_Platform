@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.core.security import create_access_token, create_refresh_token, verify_password
+from app.core.rate_limit import rate_limiter
+from app.core.security import create_access_token, verify_password
 from app.models import User
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserOut
 from app.services.auth_service import register_tenant_owner
@@ -18,12 +19,13 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     log_event(db, "user.register", actor_user_id=user.id, tenant_id=tenant.id, resource_type="user", resource_id=str(user.id))
     return TokenResponse(
         access_token=create_access_token(str(user.id), {"tenant_id": str(tenant.id)}),
-        refresh_token=create_refresh_token(str(user.id)),
+        token_type="bearer",
     )
 
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    rate_limiter.check(f"login:{payload.email}", limit=5, window_seconds=60)
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
@@ -33,7 +35,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     log_event(db, "user.login", actor_user_id=user.id, tenant_id=user.tenant_id)
     return TokenResponse(
         access_token=create_access_token(str(user.id), {"tenant_id": tenant_id}),
-        refresh_token=create_refresh_token(str(user.id)),
+        token_type="bearer",
     )
 
 

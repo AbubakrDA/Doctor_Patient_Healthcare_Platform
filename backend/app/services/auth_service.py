@@ -1,6 +1,7 @@
 import re
 import uuid
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
@@ -103,7 +104,14 @@ def register_tenant_owner(payload: RegisterRequest, db: Session) -> tuple[User, 
         preferred_language=payload.preferred_language,
     )
     db.add(user)
-    db.flush()
+    try:
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        # Check for duplicate email (unique constraint violation)
+        if "users_email_key" in str(e.orig) or "duplicate key value violates unique constraint" in str(e.orig):
+            raise HTTPException(status_code=409, detail="Email already registered")
+        raise
 
     db.add(StaffMembership(
         tenant_id=tenant.id,
