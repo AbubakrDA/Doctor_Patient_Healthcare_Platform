@@ -163,13 +163,13 @@ The repository after Phase 1 completion had several issues:
 - No refresh tokens; token rotation/revocation deferred to future implementation
 
 ## GitHub Actions
-- Workflow `.github/workflows/phase1.yml` pushed to `main` at commit `873a882`
+- Workflow `.github/workflows/phase1.yml` pushed to `main` at commit `763a073`
 - Workflow includes backend (PostgreSQL + pytest) and frontend (Node + build) jobs
-- Actual run status should be checked on the GitHub Actions tab for commit `873a882`
+- Actual run status should be checked on the GitHub Actions tab for commit `763a073`
 - At time of report, the workflow run was pending; status to be confirmed by the project owner
 
 ## Final Commit SHA
-`873a882fix: stabilize phase 1.1 - docker compose, secret validation, migration verification, tests`
+`763a07348c42248bf24005e596d5ee0c1b315f49`
 
 ## Remaining Technical Debt
 - Docker not tested locally; actual `docker compose up` needs to be run to verify container orchestration
@@ -205,7 +205,7 @@ The repository after Phase 1 completion had several issues:
 ## Final Status
 **PHASE 1.1 INCOMPLETE — PHASE 2 BLOCKED**
 
-The Phase 1.1 stabilization task is considered incomplete because the GitHub Actions CI workflow has not been verified as passing on the final commit `873a882` in the current environment. The workflow is configured and pushed; the project owner should trigger the workflow on GitHub and confirm that both the backend and frontend jobs pass before declaring Phase 1.1 verified and proceeding to Phase 2.
+The Phase 1.1 stabilization task is considered incomplete because the GitHub Actions CI workflow has not been verified as passing on the final commit `763a073` in the current environment. The workflow is configured and pushed; the project owner should trigger the workflow on GitHub and confirm that both the backend and frontend jobs pass before declaring Phase 1.1 verified and proceeding to Phase 2.
 
 Per the mandatory restrictions, Phase 2 (Patient Management) remains blocked until explicit authorization is given and Phase 1.1 is fully verified.
 
