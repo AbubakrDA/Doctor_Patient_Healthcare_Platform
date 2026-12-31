@@ -162,12 +162,37 @@ The repository after Phase 1 completion had several issues:
 - XSS risk: frontend stores token in `localStorage`; documented recommendation to use HttpOnly cookies + CSRF in production
 - No refresh tokens; token rotation/revocation deferred to future implementation
 
-## GitHub Actions
-- Workflow `.github/workflows/phase1.yml` pushed to `main` at commit `763a073` (report commit `647e0e3`)
-- Workflow includes backend (PostgreSQL + pytest) and frontend (Node + build) jobs
-- Verified via GitHub API during re-verification: `total_count: 0` — no workflow runs exist for this repository; CI has never triggered
-- Workflow file confirmed present on remote `main` and state is `active`
-- CI pass on the final commit is therefore still unconfirmed and cannot be verified from the current environment
+## GitHub Actions Root Cause Investigation
+
+The GitHub Actions workflow `.github/workflows/phase1.yml` has never triggered for any commit in this repository (`total_count: 0` across all API endpoints: actions/runs, check-runs, commit status). Investigation:
+
+### Workflow file inspection (`.github/workflows/phase1.yml`)
+- Valid YAML syntax — parseable by GitHub API (workflow state: `active`)
+- Push trigger correctly configured: `on.push.branches: [main]`
+- Pull request trigger configured: `on.pull_request.branches: [main]`
+- Backend job: PostgreSQL 16 service, Python 3.12, Alembic upgrade head, `scripts.verify_migrations`, `pytest -q`
+- Frontend job: Node 22, `npm ci`, `npm run build`
+- Workflow file confirmed present on remote `main` at all commits checked (`647e0e3`, `d676f32`, `80de275`)
+
+### Trigger attempts
+- Multiple pushes to `main` were made (commits `d676f32` with report updates, `80de275` with `workflow_dispatch` addition) — zero workflow runs triggered
+- `workflow_dispatch: {}` added to the workflow event triggers to enable manual triggering (commit `80de275`, pushed to `main`)
+- Manual `workflow_dispatch` API call returned `401 Unauthorized` — no authentication token available in this environment
+- Combined commit status on latest commit: `pending`, `total_count: 0`
+
+### Root cause
+GitHub Actions CI has never run for this repository despite valid workflow configuration and pushes to `main`. The repository was created 2026-12-30; Actions may not be fully enabled at the repository or account level, or there is a repository-level restriction preventing Actions execution. This cannot be resolved from the current environment without GitHub authentication credentials to trigger workflows or inspect Actions permissions.
+
+**Correction applied:** `workflow_dispatch: {}` added to `.github/workflows/phase1.yml` (commit `80de275`) to enable manual CI triggering via the GitHub Actions UI once authentication is available.
+
+## GitHub Actions CI Status
+- Workflow `.github/workflows/phase1.yml`: present, active, valid syntax
+- `workflow_dispatch: {}` trigger added (commit `80de275`) to allow manual triggering
+- Workflow runs: `total_count: 0` — CI has never executed on any commit
+- Backend job result: not available (CI never ran)
+- Frontend job result: not available (CI never ran)
+- Overall result: not available (CI never ran)
+- Trigger commit SHA: `80de275` (adds `workflow_dispatch` to enable manual triggering)
 
 ## Local Re-Verification (2026-12-31)
 - `backend/verify_phase1.py` against PostgreSQL 16 (pgserver): Alembic upgrade head succeeded, migration verification passed (revision `62c99bee3ce7`), 16 tests passed
@@ -175,7 +200,7 @@ The repository after Phase 1 completion had several issues:
 - All tests pass locally; only the remote CI run remains unverified
 
 ## Final Commit SHA
-`647e0e3`
+`80de275` (latest implementation commit, adds `workflow_dispatch` trigger)
 
 ## Remaining Technical Debt
 - Docker not tested locally; actual `docker compose up` needs to be run to verify container orchestration
@@ -202,7 +227,7 @@ The repository after Phase 1 completion had several issues:
 | 9 | Audit access tests pass | ✅ |
 | 10 | Frontend TypeScript checks pass | ✅ |
 | 11 | Frontend production build passes | ✅ |
-| 12 | GitHub Actions CI actually passes on the final commit | ⚠️ (CI never triggered; total_count=0 via GitHub API; cannot be confirmed) |
+| 12 | GitHub Actions CI actually passes on the final commit | ⚠️ (CI never triggered; total_count=0 via GitHub API; `workflow_dispatch` added at commit `80de275` for manual triggering; cannot be confirmed without authentication) |
 | 13 | Docker runtime verification completed, or limitation explicitly recorded | ✅ (recorded) |
 | 14 | Documentation accurately reflects the implementation | ✅ |
 | 15 | No Phase 2 functionality introduced | ✅ |
@@ -211,7 +236,13 @@ The repository after Phase 1 completion had several issues:
 ## Final Status
 **PHASE 1.1 INCOMPLETE — PHASE 2 BLOCKED**
 
-The Phase 1.1 stabilization task is considered incomplete because the GitHub Actions CI workflow has never run for this repository (verified via GitHub API: `total_count: 0`). All local verification passes — 16 backend tests against PostgreSQL, migration verification, and the frontend build — but CI pass on the final commit `647e0e3` cannot be confirmed from this environment. The project owner should trigger the workflow on GitHub (or push any commit to `main`) and confirm that both the backend and frontend jobs pass before declaring Phase 1.1 verified and proceeding to Phase 2.
+The GitHub Actions CI workflow has never executed for this repository despite valid configuration and pushes to `main` (`total_count: 0` across all API endpoints: actions/runs, check-runs, commit status). A `workflow_dispatch: {}` trigger was added to `.github/workflows/phase1.yml` at commit `80de275` to enable manual CI triggering, but manual triggering requires GitHub authentication credentials not available in this environment. All local verification passes — 16 backend tests against PostgreSQL, migration verification, and the frontend build — but Phase 2 remains blocked until GitHub Actions CI is confirmed passing on the final implementation commit. Per the mandatory restrictions, Phase 2 (Patient Management) remains blocked until explicit authorization is given and Phase 1.1 is fully verified.
+
+The project owner should:
+1. Verify GitHub Actions is enabled for this repository
+2. Trigger the workflow via the GitHub Actions UI (or via API with authentication) on commit `80de275`
+3. Confirm both backend and frontend jobs pass
+4. If confirmed, update Phase 1.1 status to COMPLETE
 
 Per the mandatory restrictions, Phase 2 (Patient Management) remains blocked until explicit authorization is given and Phase 1.1 is fully verified.
 
