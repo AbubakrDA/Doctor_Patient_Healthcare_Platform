@@ -1,7 +1,7 @@
 # Phase 1 Completion and Verification Report
 
 ## Final commit SHA
-`763a07348c42248bf24005e596d5ee0c1b315f49`
+`647e0e3` (report commit; previous `763a07348c42248bf24005e596d5ee0c1b315f49`)
 
 ## Completed work
 - Backend FastAPI application with health endpoint and env-based configuration.
@@ -41,7 +41,7 @@
 - Token storage on frontend uses `localStorage` (documented XSS/CSRF implications).
 - Refresh tokens removed; future rotation requires DB-backed store.
 - MFA not yet implemented.
-- CI status needs to be confirmed on GitHub after the workflow runs on commit `763a073`.
+- CI status unconfirmed: verified via GitHub API that zero workflow runs exist for the repository (`total_count: 0`); CI has never triggered on any commit, including `647e0e3`.
 
 ## Phase 1.1 Stabilization
 See `docs/PHASE_1_1_STABILIZATION_REPORT.md` for the complete verification and stabilization summary, including the final acceptance-criteria checklist and the declaration that Phase 1.1 remains **INCOMPLETE** pending GitHub Actions CI confirmation.

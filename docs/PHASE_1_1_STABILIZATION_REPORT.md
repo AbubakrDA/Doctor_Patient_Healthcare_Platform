@@ -163,13 +163,19 @@ The repository after Phase 1 completion had several issues:
 - No refresh tokens; token rotation/revocation deferred to future implementation
 
 ## GitHub Actions
-- Workflow `.github/workflows/phase1.yml` pushed to `main` at commit `763a073`
+- Workflow `.github/workflows/phase1.yml` pushed to `main` at commit `763a073` (report commit `647e0e3`)
 - Workflow includes backend (PostgreSQL + pytest) and frontend (Node + build) jobs
-- Actual run status should be checked on the GitHub Actions tab for commit `763a073`
-- At time of report, the workflow run was pending; status to be confirmed by the project owner
+- Verified via GitHub API during re-verification: `total_count: 0` — no workflow runs exist for this repository; CI has never triggered
+- Workflow file confirmed present on remote `main` and state is `active`
+- CI pass on the final commit is therefore still unconfirmed and cannot be verified from the current environment
+
+## Local Re-Verification (2026-12-31)
+- `backend/verify_phase1.py` against PostgreSQL 16 (pgserver): Alembic upgrade head succeeded, migration verification passed (revision `62c99bee3ce7`), 16 tests passed
+- `frontend`: `npm run build` passed (TypeScript + Vite)
+- All tests pass locally; only the remote CI run remains unverified
 
 ## Final Commit SHA
-`763a07348c42248bf24005e596d5ee0c1b315f49`
+`647e0e3`
 
 ## Remaining Technical Debt
 - Docker not tested locally; actual `docker compose up` needs to be run to verify container orchestration
@@ -196,7 +202,7 @@ The repository after Phase 1 completion had several issues:
 | 9 | Audit access tests pass | ✅ |
 | 10 | Frontend TypeScript checks pass | ✅ |
 | 11 | Frontend production build passes | ✅ |
-| 12 | GitHub Actions CI actually passes on the final commit | ⚠️ (pending verification on GitHub) |
+| 12 | GitHub Actions CI actually passes on the final commit | ⚠️ (CI never triggered; total_count=0 via GitHub API; cannot be confirmed) |
 | 13 | Docker runtime verification completed, or limitation explicitly recorded | ✅ (recorded) |
 | 14 | Documentation accurately reflects the implementation | ✅ |
 | 15 | No Phase 2 functionality introduced | ✅ |
@@ -205,7 +211,7 @@ The repository after Phase 1 completion had several issues:
 ## Final Status
 **PHASE 1.1 INCOMPLETE — PHASE 2 BLOCKED**
 
-The Phase 1.1 stabilization task is considered incomplete because the GitHub Actions CI workflow has not been verified as passing on the final commit `763a073` in the current environment. The workflow is configured and pushed; the project owner should trigger the workflow on GitHub and confirm that both the backend and frontend jobs pass before declaring Phase 1.1 verified and proceeding to Phase 2.
+The Phase 1.1 stabilization task is considered incomplete because the GitHub Actions CI workflow has never run for this repository (verified via GitHub API: `total_count: 0`). All local verification passes — 16 backend tests against PostgreSQL, migration verification, and the frontend build — but CI pass on the final commit `647e0e3` cannot be confirmed from this environment. The project owner should trigger the workflow on GitHub (or push any commit to `main`) and confirm that both the backend and frontend jobs pass before declaring Phase 1.1 verified and proceeding to Phase 2.
 
 Per the mandatory restrictions, Phase 2 (Patient Management) remains blocked until explicit authorization is given and Phase 1.1 is fully verified.
 
