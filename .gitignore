@@ -23,6 +23,11 @@ dist/
 .DS_Store
 Thumbs.db
 
+# Database / test artifacts
+*.db
+*.sqlite
+*.sqlite3
+
 # Docker
 docker-compose.override.yml
 
