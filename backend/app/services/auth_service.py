@@ -39,7 +39,7 @@ def ensure_permissions(db: Session) -> None:
     for code, desc in codes:
         if code not in existing:
             db.add(Permission(code=code, description=desc))
-    db.commit()
+    db.flush()
 
 
 def _create_role(db: Session, tenant_id: uuid.UUID, name: str, codes: list[str], is_system: bool = True) -> Role:
@@ -68,7 +68,7 @@ def seed_default_roles(db: Session, tenant_id: uuid.UUID) -> dict[str, Role]:
         "receptionist": _create_role(db, tenant_id, "Receptionist", receptionist_codes),
         "accountant": _create_role(db, tenant_id, "Accountant", accountant_codes),
     }
-    db.commit()
+    db.flush()
     return roles
 
 

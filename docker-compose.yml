@@ -20,6 +20,9 @@ services:
     image: redis:7
     ports:
       - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -34,7 +37,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-healthcare}
       REDIS_URL: redis://redis:6379/0
-      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      RATE_LIMIT_BACKEND: ${RATE_LIMIT_BACKEND:-redis}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     ports:
       - "8000:8000"
     depends_on:
@@ -51,6 +55,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      target: builder
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
     ports:
       - "5173:5173"
     volumes:
@@ -63,3 +69,4 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:

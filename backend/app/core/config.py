@@ -14,6 +14,20 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    RATE_LIMIT_BACKEND: str = "memory"  # "memory" or "redis"
+    RATE_LIMIT_FAIL_CLOSED: bool = True
+    LOGIN_RATE_LIMIT: int = 5
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    REGISTER_RATE_LIMIT: int = 5
+    REGISTER_RATE_LIMIT_WINDOW_SECONDS: int = 60
+
+    COOKIE_SECURE: bool = False
+    COOKIE_SAMESITE: str = "lax"
+    COOKIE_DOMAIN: str | None = None
+    ACCESS_COOKIE_NAME: str = "access_token"
+    CSRF_COOKIE_NAME: str = "csrf_token"
+    CSRF_HEADER_NAME: str = "X-CSRF-Token"
+
     STORAGE_PROVIDER: str = "local"
     LOCAL_STORAGE_PATH: str = "./storage"
 

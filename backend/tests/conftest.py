@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.core import database as dbmod
+from app.core.rate_limit import rate_limiter
 from app.models import Base
 from app.main import app
 
@@ -19,6 +20,7 @@ if DB_URL.startswith("sqlite"):
 
 @pytest.fixture(autouse=True)
 def setup_db():
+    rate_limiter._buckets.clear()
     if TEST_POSTGRES:
         # Assume migrations have been applied; truncate tables for test isolation
         with dbmod.engine.begin() as conn:

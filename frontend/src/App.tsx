@@ -6,8 +6,9 @@ import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 
 function Protected({ children }: { children: React.ReactNode }) {
-  const { token } = useAuth();
-  if (!token) return <Navigate to="/login" replace />;
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  if (!user) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 

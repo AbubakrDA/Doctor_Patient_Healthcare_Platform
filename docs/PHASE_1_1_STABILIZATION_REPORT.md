@@ -1,5 +1,7 @@
 # Phase 1.1 Stabilization Report
 
+> **Note:** Subsequent security hardening and deployment readiness work is documented in [PHASE_1_2_SECURITY_HARDENING_REPORT.md](file:///d:/Doctor_Patient_Healthcare_Platform/docs/PHASE_1_2_SECURITY_HARDENING_REPORT.md).
+
 ## Executive Summary
 Phase 1.1 — Verification and Stabilization has been completed with the following fixes applied:
 - Docker Compose configuration corrected (removed Celery worker, fixed networking)
