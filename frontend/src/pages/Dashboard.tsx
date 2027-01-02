@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useLang } from "../contexts/LangContext";
 import { ApiError, apiFetch } from "../lib/api";
@@ -24,6 +25,9 @@ export default function Dashboard() {
       <header className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-semibold">Dashboard</h1>
         <div className="flex gap-2">
+          <Link to="/patients" className="px-3 py-1 bg-teal-700 text-white rounded">
+            Patients
+          </Link>
           <button onClick={() => setLang(lang === "en" ? "ar" : "en")} className="px-3 py-1 border rounded">
             {lang === "en" ? "العربية" : "English"}
           </button>

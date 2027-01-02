@@ -4,6 +4,7 @@ import { LangProvider } from "./contexts/LangContext";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
+import Patients from "./pages/Patients";
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -24,6 +25,14 @@ export default function App() {
             element={
               <Protected>
                 <Dashboard />
+              </Protected>
+            }
+          />
+          <Route
+            path="/patients"
+            element={
+              <Protected>
+                <Patients />
               </Protected>
             }
           />
